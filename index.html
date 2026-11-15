@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Youth Church Experience Survey</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#243044;background:#f1f4f8}*{box-sizing:border-box}
+body{margin:0}.wrap{max-width:750px;margin:28px auto;padding:0 16px}.panel{background:white;border-radius:18px;padding:32px;box-shadow:0 8px 32px #1c304315}
+h1{font-size:1.75rem;margin:0 0 10px}h2{font-size:1.3rem;line-height:1.4}p{line-height:1.55;color:#526074}
+.kicker{font-size:.78rem;letter-spacing:.09em;text-transform:uppercase;color:#47738a;font-weight:700}
+.progress{height:7px;background:#e5ebf0;border-radius:8px;overflow:hidden;margin:24px 0}.progress>div{height:100%;background:#317a82;transition:width .2s}
+.choice{display:flex;align-items:flex-start;gap:12px;padding:14px;border:1px solid #d9e1e7;border-radius:11px;margin:9px 0;cursor:pointer;line-height:1.4}
+.choice:has(input:checked){border-color:#317a82;background:#eef8f7}.choice input{margin-top:3px;accent-color:#317a82}
+.actions{display:flex;justify-content:space-between;gap:12px;margin-top:28px}button{padding:12px 22px;border-radius:10px;border:0;background:#317a82;color:white;font-size:1rem;font-weight:600;cursor:pointer}
+button.secondary{background:#e9eef2;color:#243044}button:disabled{opacity:.45;cursor:not-allowed}
+small,.hint{color:#6a7784}textarea{width:100%;min-height:110px;padding:12px;border:1px solid #cdd8df;border-radius:10px;font:inherit}
+.grid{display:grid;grid-template-columns:minmax(120px,2fr) repeat(4,minmax(60px,1fr));gap:4px;align-items:center;font-size:.8rem}
+.grid>div{padding:10px 3px;border-bottom:1px solid #e7edf1;text-align:center}.grid .statement{text-align:left}
+.grid input{accent-color:#317a82;width:18px;height:18px}
+.followup{margin-top:18px;padding:16px;background:#f3f7f8;border-radius:12px}.followup-title{display:block;font-weight:600;margin:12px 0 8px}.followup input[type=text]{width:100%;padding:12px;border:1px solid #cdd8df;border-radius:10px;font:inherit}.slider-wrap{padding:18px 8px}.slider-wrap input{width:100%;accent-color:#317a82}.slider-value{text-align:center;font-weight:700;color:#243044}.slider-labels{display:flex;justify-content:space-between;gap:12px;font-size:.8rem;color:#526074}.error{color:#a43232;font-size:.9rem;margin-top:12px}.hidden{display:none!important}
+#sendFrame{display:none} .foot{font-size:.8rem;text-align:center;margin:18px}
+@media(max-width:550px){.panel{padding:20px}.grid{font-size:.68rem;grid-template-columns:minmax(105px,2fr) repeat(4,minmax(42px,1fr))}.grid>div{padding:9px 1px}}
+</style></head><body><main class="wrap"><div class="panel">
+<div id="welcome"><div class="kicker">Anonymous youth feedback</div><h1>Your Church Experience</h1>
+<p>We want to understand what church is like for you and what could make it more meaningful. There are no right or wrong answers. Your responses will help ward leaders listen and consider improvements.</p>
+<p><strong>About 5 minutes.</strong> No names or email addresses are requested. Please answer independently and honestly.</p>
+<button onclick="start()">Start survey</button></div>
+<div id="survey" class="hidden"><div class="progress"><div id="bar"></div></div>
+<div class="hint" id="counter"></div><h2 id="question"></h2><div class="hint" id="instruction"></div><div id="answers"></div>
+<div class="error hidden" id="error"></div><div class="actions"><button class="secondary" onclick="back()">Back</button><button id="next" onclick="next()">Next</button></div></div>
+<div id="sending" class="hidden"><h2>Submitting your answers…</h2><p>Please wait. Do not close this window.</p></div>
+<div id="done" class="hidden"><h2>Thank you for your feedback!</h2><p>Your responses have been recorded. The survey will return to the welcome screen for the next person.</p><button onclick="reset()">Return to start now</button></div>
+</div></main>
+<iframe name="sendFrame" id="sendFrame" title="Survey submission"></iframe>
+<form id="postForm" target="sendFrame" method="POST" class="hidden"><input name="payload" id="payload"></form>
+<script>
+// PASTE YOUR DEPLOYED GOOGLE APPS SCRIPT WEB APP URL HERE:
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxwhg7hb8WgoUos4FfOJS_dbubfZI7llAFQ09R8pvx3tNd3UwBMsmudQkjkMKBO_8pVQA/exec";
+const statements=["I feel welcome and included.","I feel close to Jesus Christ.","I find something personally meaningful.","I feel comfortable participating.","I understand how gospel teachings apply to my life."];
+const qs=[
+{q:"How much do you enjoy coming to church on Sundays?",type:"slider",options:["Not at all","Not really","It's okay","I like it!","I love it!"],left:"Not at all",right:"I love it!",initial:3},
+{q:"Which parts of church are most meaningful to you?",type:"multi",max:2,options:["The sacrament","Talks and music","Gospel lessons and discussions","Friends and belonging","Serving others"]},
+{q:"How often do you experience the following at church?",type:"grid",statements,options:["Never","Rarely","Sometimes","Often"]},
+{q:"Do you have a musical talent you would be willing to share at church?",type:"music",options:["Yes","Maybe, depending on the opportunity","No"]},
+{q:"Which changes would make the biggest difference in your sacrament meeting experience?",type:"multi",max:2,options:["Shorter talks with more speakers","More special musical numbers","More opportunities for youth to sing together","More personal experiences and testimonies","More talks about real-life challenges","A brief message before the sacrament"]},
+{q:"How engaged do you usually feel at church?",type:"one",options:["Very engaged","Somewhat engaged","Not very engaged","Not at all engaged"]},
+{q:"Which TWO of these things do you relate to the most at church?",type:"multi",max:2,options:["The topics don't always relate to my life.","I spend too much time listening instead of participating.","I sometimes don't understand what's being shared.","I don't feel comfortable sharing my thoughts.","I get distracted or have trouble focusing.","I don't feel connected to the other youth.","I don't feel motivated to participate."]},
+{q:"What would help make your Sunday School or quorum/class lessons more meaningful to you?",type:"multi",max:2,options:["More group discussions","More real-life topics","More interactive activities","More opportunities to ask questions","More personal experiences and stories","More connection with other youth"]},
+{q:"How many times per year would you like to teach a quorum or class lesson?",type:"slider",options:["2","3","4","5","6"],left:"2 times",right:"6 times",initial:3},
+{q:"What is ONE thing you would like more from Church?",type:"one",options:["Help with strengthening my faith in Jesus Christ","Help with understanding the gospel","Help with challenges in my everyday life","Help with building meaningful friendships","Help with feeling included and valued","Help with finding purpose and opportunities to contribute","Help with asking questions and finding answers"]},
+{q:"Is there anything else you'd like Church leaders to understand about your experience?",type:"text",optional:true}
+];
+let idx=0,answers={},pendingToken=null,timeoutId=null;
+const $=id=>document.getElementById(id);
+function show(id){["welcome","survey","sending","done"].forEach(x=>$(x).classList.toggle("hidden",x!==id))}
+function start(){idx=0;answers={};show("survey");render()}
+function render(){
+ const q=qs[idx];
+ $("counter").textContent=`Question ${idx+1} of ${qs.length}`;
+ $("bar").style.width=((idx+1)/qs.length*100)+"%";
+ $("question").textContent=q.q;
+ $("instruction").textContent=q.type==="multi"?`Choose up to ${q.max}.`:q.type==="grid"?"Select one answer for each statement.":q.type==="slider"?"Move the slider to choose.":q.optional?"Optional — you may leave this blank.":q.type==="music"?"Choose one.":"Choose one.";
+ $("error").classList.add("hidden");
+ $("next").textContent=idx===qs.length-1?"Submit":"Next";
+ const area=$("answers");area.innerHTML="";
+ if(q.type==="one"||q.type==="multi"||q.type==="music"){
+  q.options.forEach(option=>{
+   const lab=document.createElement("label");lab.className="choice";
+   const input=document.createElement("input");
+   input.type=q.type==="multi"?"checkbox":"radio";
+   input.name="q"+idx;input.value=option;
+   input.checked=q.type==="multi"?(answers[idx]||[]).includes(option):q.type==="music"?(answers[idx]||{}).choice===option:answers[idx]===option;
+   input.addEventListener("change",()=>{
+    if(q.type==="multi"){
+     const current=[...area.querySelectorAll('input[name="q'+idx+'"]:checked')].map(x=>x.value);
+     if(current.length>q.max){input.checked=false;return;}
+     answers[idx]=current;
+    }else if(q.type==="music"){
+     const old=answers[idx]||{};
+     answers[idx]={choice:option,talent:old.talent||"",where:old.where||[]};
+     render();
+    }else answers[idx]=option;
+   });
+   lab.append(input,document.createTextNode(option));area.append(lab);
+  });
+  if(q.type==="music"&&answers[idx]&&answers[idx].choice!=="No"){
+   const wrap=document.createElement("div");wrap.className="followup";
+   const title=document.createElement("label");title.textContent="What musical talent would you share?";title.className="followup-title";
+   const talent=document.createElement("input");talent.type="text";talent.maxLength=250;talent.placeholder="Singing, piano, guitar, etc.";
+   talent.value=answers[idx].talent||"";
+   talent.addEventListener("input",()=>answers[idx].talent=talent.value);
+   wrap.append(title,talent);
+   const where=document.createElement("p");where.textContent="Where would you be willing to share it?";where.className="followup-title";wrap.append(where);
+   ["Sacrament meeting","Sunday School or quorum/class"].forEach(place=>{
+    const lab=document.createElement("label");lab.className="choice";
+    const c=document.createElement("input");c.type="checkbox";c.checked=(answers[idx].where||[]).includes(place);
+    c.addEventListener("change",()=>{const old=answers[idx].where||[];answers[idx].where=c.checked?[...old,place]:old.filter(x=>x!==place)});
+    lab.append(c,document.createTextNode(place));wrap.append(lab);
+   });
+   area.append(wrap);
+  }
+ }else if(q.type==="slider"){
+  const container=document.createElement("div");container.className="slider-wrap";
+  const slider=document.createElement("input");slider.type="range";slider.min="1";slider.max=String(q.options.length);slider.step="1";
+  slider.value=answers[idx]?q.options.indexOf(answers[idx])+1:q.initial;
+  const current=document.createElement("p");current.className="slider-value";
+  const labels=document.createElement("div");labels.className="slider-labels";
+  const left=document.createElement("span");left.textContent=q.left;
+  const right=document.createElement("span");right.textContent=q.right;
+  labels.append(left,right);
+  function update(){answers[idx]=q.options[Number(slider.value)-1];current.textContent=answers[idx];}
+  slider.addEventListener("input",update);
+  update();
+  container.append(current,slider,labels);area.append(container);
+ }else if(q.type==="grid"){
+  const g=document.createElement("div");g.className="grid";
+  g.append(document.createElement("div"));
+  q.options.forEach(o=>{const e=document.createElement("div");e.textContent=o;g.append(e)});
+  q.statements.forEach((statement,i)=>{
+   const e=document.createElement("div");e.className="statement";e.textContent=statement;g.append(e);
+   q.options.forEach(o=>{
+    const c=document.createElement("div"),r=document.createElement("input");
+    r.type="radio";r.name="row"+i;r.value=o;
+    r.setAttribute("aria-label",statement+" — "+o);
+    r.checked=(answers[idx]||{})[statement]===o;
+    r.addEventListener("change",()=>{answers[idx]={...(answers[idx]||{}),[statement]:o}});
+    c.append(r);g.append(c);
+   });
+  });area.append(g);
+ }else{
+  const t=document.createElement("textarea");t.maxLength=1500;
+  t.placeholder="Share anything you'd like Church leaders to know…";
+  t.value=answers[idx]||"";t.addEventListener("input",()=>answers[idx]=t.value);area.append(t);
+ }
+}
+function valid(){
+ const q=qs[idx],a=answers[idx];
+ if(q.optional)return true;
+ if(q.type==="grid")return q.statements.every(s=>a&&a[s]);
+ if(q.type==="multi")return Array.isArray(a)&&a.length>0;
+ if(q.type==="music")return a&&a.choice&&(a.choice==="No"||(a.talent.trim().length>0&&a.where.length>0));
+ return typeof a==="string"&&a.length>0;
+}
+function back(){if(idx>0){idx--;render()}else show("welcome")}
+function next(){if(!valid()){$("error").textContent="Please answer this question before continuing.";$("error").classList.remove("hidden");return}if(idx<qs.length-1){idx++;render()}else submit()}
+let confirmTimer=null,confirmCount=0,confirmationName=null;
+function submit(){
+ if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec(?:\?.*)?$/.test(SCRIPT_URL)){
+  alert("Paste the deployed Google Apps Script Web app URL (ending in /exec) into the HTML file first.");return;
+ }
+ if(pendingToken){checkSaved();return;}
+ pendingToken=String(Date.now())+"-"+Math.random().toString(36).slice(2);
+ const data={token:pendingToken,answers:qs.map((q,i)=>({question:q.q,answer:answers[i]??""}))};
+ $("postForm").action=SCRIPT_URL;$("payload").value=JSON.stringify(data);
+ show("sending");confirmCount=0;
+ $("postForm").submit();
+ confirmTimer=setTimeout(checkSaved,2500);
+}
+function submissionConfirmed(){
+ clearTimeout(confirmTimer);pendingToken=null;show("done");
+ setTimeout(()=>{if(!$("done").classList.contains("hidden"))reset()},3500);
+}
+// Google Apps Script HTML response can acknowledge the save through postMessage.
+window.addEventListener("message",event=>{
+ if(!event.origin.endsWith(".googleusercontent.com")&&!event.origin.endsWith(".google.com"))return;
+ const result=event.data;
+ if(!result||result.type!=="youthSurveyResult"||result.token!==pendingToken)return;
+ if(result.saved)submissionConfirmed();
+ else{
+  clearTimeout(confirmTimer);show("survey");
+  $("error").textContent="Google Sheets reported an error: "+(result.error||"unknown error")+". Your answers are still on this screen.";
+  $("error").classList.remove("hidden");
+  pendingToken=null;
+ }
+});
+function checkSaved(){
+ if(!pendingToken)return;
+ if(confirmCount>=10){
+  show("survey");
+  $("error").textContent="Submission could not be confirmed. Check the Responses tab before trying again; your answers have been preserved.";
+  $("error").classList.remove("hidden");return;
+ }
+ confirmCount++;
+ const cb="surveyConfirm_"+Date.now()+"_"+confirmCount;
+ const script=document.createElement("script");
+ let finished=false;
+ function cleanup(){script.remove();delete window[cb];}
+ window[cb]=function(result){finished=true;cleanup();
+  if(result&&result.saved&&result.token===pendingToken)submissionConfirmed();
+  else confirmTimer=setTimeout(checkSaved,1500);
+ };
+ script.src=SCRIPT_URL+"?token="+encodeURIComponent(pendingToken)+"&callback="+cb;
+ script.onerror=()=>{if(!finished){finished=true;cleanup();confirmTimer=setTimeout(checkSaved,1500)}};
+ document.head.appendChild(script);
+ confirmTimer=setTimeout(()=>{if(!finished){finished=true;cleanup();checkSaved()}},4000);
+}
+function reset(){clearTimeout(confirmTimer);clearTimeout(timeoutId);pendingToken=null;answers={};idx=0;$("postForm").reset();show("welcome")}
+</script></body></html>
